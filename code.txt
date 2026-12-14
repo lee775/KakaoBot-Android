@@ -1668,6 +1668,16 @@ function responsePart2(room, msg, sender, isGroupChat, replier, imageDB, package
         if (!__rAc) replier.reply("닉네임을 입력하거나 /캐릭터등록 으로 등록해주세요.");
         else getEquipment(encodeURIComponent(__rAc), replier, "장신구");
     }
+    // 최근 1년 레벨 히스토리 (/레벨히스토리 /히스토리 /ㄼㅎㅅㅌㄹ [닉])
+    if (msg === "/레벨히스토리" || msg.startsWith("/레벨히스토리 ") ||
+        msg === "/히스토리"     || msg.startsWith("/히스토리 ")     ||
+        msg === "/ㄼㅎㅅㅌㄹ"    || msg.startsWith("/ㄼㅎㅅㅌㄹ ")) {
+        var __lhSp = msg.indexOf(" ");
+        var __lhArg = __lhSp >= 0 ? msg.slice(__lhSp + 1).trim() : "";
+        var __rLh = resolveName(__lhArg, sender);
+        if (!__rLh) replier.reply("닉네임을 입력하거나 /캐릭터등록 으로 등록해주세요.");
+        else getLevelHistory(encodeURIComponent(__rLh), replier);
+    }
   }
 }
 
@@ -2412,7 +2422,105 @@ function getMonthlyExpHistory(characterName, replier) {
             replier.reply("월별 경험치 집계 중 오류가 발생했습니다: " + error.message);
         }
     });
-    
+
+    thread.start();
+}
+
+// ── 최근 1년 레벨 히스토리 ──────────────────────────────
+// 오늘 기준 12개월 전 ~ 이번 달의 "1일 0시"(=전달 마지막날) 조회 지점 13개 생성 (순수 함수, 테스트용)
+function levelHistoryDates(cy, cm) {
+    function pad(n) { return n < 10 ? "0" + n : "" + n; }
+    var arr = [];
+    for (var i = 12; i >= 0; i--) {
+        var ty = cy, tm = cm - i;
+        while (tm <= 0) { tm += 12; ty -= 1; }
+        var lastPrev = new Date(ty, tm - 1, 0); // 전달 마지막날 = 해당 월 1일 0시 상태
+        var dstr = lastPrev.getFullYear() + "-" + pad(lastPrev.getMonth() + 1) + "-" + pad(lastPrev.getDate());
+        arr.push({ label: ty + "-" + pad(tm), date: dstr });
+    }
+    return arr;
+}
+// 조회 지점 레벨 목록(points: [{label, level|null}], 마지막은 현재)을 히스토리 텍스트로 (순수 함수, 테스트용)
+function formatLevelHistory(name, points) {
+    var valid = [];
+    for (var i = 0; i < points.length; i++) if (points[i].level != null) valid.push(points[i]);
+    if (valid.length === 0) {
+        return "📈 [" + name + "] 최근 1년 레벨 기록을 찾을 수 없습니다.\n(넥슨 데이터 제공 시작일 이후만 조회 가능)";
+    }
+    var startP = valid[0], endP = valid[valid.length - 1];
+    var out = "📈 [" + name + "] 최근 1년 레벨 히스토리\n(각 달 1일 기준)\n──────────\n";
+    out += "시작 Lv." + startP.level + "  " + startP.label + "\n";
+    var prev = startP.level;
+    for (var k = 1; k < valid.length; k++) {
+        if (valid[k].level > prev) {
+            if (valid[k].label !== "현재") out += "⬆ Lv." + valid[k].level + "  " + valid[k].label + "\n";
+            prev = valid[k].level;
+        }
+    }
+    out += "──────────\n";
+    var gained = endP.level - startP.level;
+    out += "현재 Lv." + endP.level + (gained > 0 ? "  (1년간 +" + gained + ")" : "  (1년간 레벨 변화 없음)");
+    return out;
+}
+// 명령 진입: OCID → 현재 + 13개 월 지점 레벨 조회(총 15콜) → 히스토리 출력
+function getLevelHistory(characterName, replier) {
+    var thread = new java.lang.Thread(function() {
+        try {
+            var baseDate = new Date();
+            if (baseDate.getHours() >= 0 && baseDate.getHours() < 6) {
+                baseDate.setDate(baseDate.getDate() - 1);
+                baseDate.setHours(23, 50, 0, 0);
+            }
+            var today = new Date(baseDate);
+            var currentYear = today.getFullYear();
+            var currentMonth = today.getMonth() + 1;
+
+            // OCID
+            var ocidResp = org.jsoup.Jsoup.connect(MAPLE_OCID_API_URL + "?character_name=" + characterName)
+                .header("accept", "application/json")
+                .header("x-nxopen-api-key", NEXON_API_KEY)
+                .ignoreContentType(true)
+                .timeout(10000)
+                .execute().body();
+            var dataOcid = JSON.parse(ocidResp);
+            if (!dataOcid || !dataOcid.ocid) {
+                replier.reply("'" + decodeURIComponent(characterName) + "' 캐릭터를 찾을 수 없습니다. 닉네임을 확인해주세요.");
+                return;
+            }
+
+            // 현재 레벨
+            var currentData = JSON.parse(
+                org.jsoup.Jsoup.connect(MAPLE_INF_API_URL + "?ocid=" + dataOcid.ocid)
+                    .header("accept", "application/json")
+                    .header("x-nxopen-api-key", NEXON_API_KEY)
+                    .ignoreContentType(true)
+                    .timeout(10000)
+                    .execute().body());
+
+            // 월별 지점 레벨
+            var cps = levelHistoryDates(currentYear, currentMonth);
+            var points = [];
+            for (var i = 0; i < cps.length; i++) {
+                var lvl = null;
+                try {
+                    var d = JSON.parse(
+                        org.jsoup.Jsoup.connect(MAPLE_INF_API_URL + "?ocid=" + dataOcid.ocid + "&date=" + cps[i].date)
+                            .header("accept", "application/json")
+                            .header("x-nxopen-api-key", NEXON_API_KEY)
+                            .ignoreContentType(true)
+                            .timeout(10000)
+                            .execute().body());
+                    if (d && d.character_level != null) lvl = Number(d.character_level);
+                } catch (e) { /* 해당 날짜 데이터 없음 */ }
+                points.push({ label: cps[i].label, level: lvl });
+            }
+            points.push({ label: "현재", level: (currentData && currentData.character_level != null) ? Number(currentData.character_level) : null });
+
+            replier.reply(formatLevelHistory(decodeURIComponent(characterName), points));
+        } catch (error) {
+            replier.reply("레벨 히스토리 조회 중 오류가 발생했습니다: " + (error.message || error));
+        }
+    });
     thread.start();
 }
 
@@ -4804,6 +4912,8 @@ var CMD_KEYWORDS = [
     "장비", "장신구", "전투력", "주보", "창고", "코디", "큐브", "탈세", "테스트", "테",
     "투력", "헥사", "확률", "환산", "경험치", "건실단", "내캐릭터", "도움말", "등록",
     "기능", "6차", "tmi", "ㄱㄴ", "ㄱㅎㅊ", "ㅆㄷㅇ", "ㅈㅂ", "ㅈㅌㄹ", "ㅌㄹ",
+    // 레벨 히스토리 (/레벨히스토리 /히스토리 /ㄼㅎㅅㅌㄹ [닉])
+    "레벨히스토리", "히스토리", "ㄼㅎㅅㅌㄹ",
     // 잠재능력 등급 상승 시뮬레이터 토큰 (/잠재 에픽 100 미라클)
     "잠재능력재설정", "에디셔널잠재", "에디재설정", "잠재재설정", "에디잠재", "잠재", "에디", "소울",
     // 치킨 프랜차이즈 메뉴 추천 토큰 (/bhc /bbq /교촌 ... /치킨)
