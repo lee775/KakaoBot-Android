@@ -721,7 +721,9 @@ var API_KEY_ACCOUNTS = [
     { key: "test_61f036715c926d0c07636195446e3ab6a5eef38d29c6a1525abdc0bd13ca7e19efe8d04e6d233bd35cf2fabdeb93fb0d",
       chars: ["유랑극단"] },
     { key: "test_c20c9a743fb76cfdb57b865e9e55ff0f0b355d5ae460e8b525c3bcd39996aec9efe8d04e6d233bd35cf2fabdeb93fb0d",
-      chars: ["보마Lia", "엔젤릭Lia"] }
+      chars: ["보마Lia", "엔젤릭Lia"] },
+    { key: "live_7227e6e15a86354866462bf349d59ef911742d2b4e267698bd2ac8a2a735ef19eb0e67b044cd94ab16a0e14fa83410b2",
+      chars: ["늘귤"] }
 ];
 // 이름 → 키 역인덱스 (조회용, 자동 생성)
 var CHAR_API_KEYS = {};
