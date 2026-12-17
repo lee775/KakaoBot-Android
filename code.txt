@@ -5021,6 +5021,11 @@ function responseWorker(room, msg, sender, isGroupChat, replier, imageDB, packag
     try { responsePart1(room, msg, sender, isGroupChat, replier, imageDB, packageName); } catch(e){}
     try { responsePart2(room, msg, sender, isGroupChat, replier, imageDB, packageName); } catch(e){}
 
+    // '투력' 키워드 자동응답 (무조건)
+    if (msg.indexOf("투력") !== -1) {
+        replier.reply("노블레스 스킬의 패시브 화로 인해 전투력이 올랐습니다.");
+    }
+
     // ===== /사진 (이미지 전송 테스트) =====
     if (msg.startsWith("/사진 ")) {
         var __imgUrl = msg.slice(4).trim();
