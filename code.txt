@@ -5021,8 +5021,8 @@ function responseWorker(room, msg, sender, isGroupChat, replier, imageDB, packag
     try { responsePart1(room, msg, sender, isGroupChat, replier, imageDB, packageName); } catch(e){}
     try { responsePart2(room, msg, sender, isGroupChat, replier, imageDB, packageName); } catch(e){}
 
-    // '투력' 키워드 자동응답 (무조건)
-    if (msg.indexOf("투력") !== -1) {
+    // '전투력' 키워드 자동응답 (슬래시 명령 제외, 일반 채팅에 포함되면 무조건)
+    if (msg.indexOf("전투력") !== -1 && msg.charAt(0) !== "/") {
         replier.reply("노블레스 스킬의 패시브 화로 인해 전투력이 올랐습니다.");
     }
 
