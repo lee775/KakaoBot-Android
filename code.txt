@@ -3610,6 +3610,16 @@ if (__oldest && data2 && data2.character_level != null) {
             } catch (e) { monthlyAvgExp = null; }
         }
 
+        // 신규 캐릭(이번 달 생성): 월초 기준(data10)이 없으면 이번 달에 가진 가장 오래된 데이터로 평균 (가용 일수 기준)
+        var monthlyDays = daysInMonth;
+        if (monthlyAvgExp == null && __oldest && data2 && data2.character_level != null) {
+            try {
+                var __mGain = calcGainedExp(Number(__oldest.character_level), Number(__oldest.character_exp),
+                                            Number(data2.character_level), Number(data2.character_exp));
+                if (__mGain > 0) { monthlyAvgExp = __mGain / __oldestDays; monthlyDays = __oldestDays; }
+            } catch (e) {}
+        }
+
         let monthlyAve = monthlyAvgExp;
         let monthlyAv = "";
         if (monthlyAve != null) {
@@ -4577,7 +4587,7 @@ if (__oldest && data2 && data2.character_level != null) {
     var __upLine = (upday !== "-")
         ? "예상 레벨업 날짜 : " + upday + lvup + "\n"
         : "";
-    var __monthlyLine = "이번 달 평균 획득량 : " + (monthlyAve != null ? monthlyAve.toFixed(1) + " " + monthlyAv : "(데이터 부족)") + " (" + daysInMonth + "일간)";
+    var __monthlyLine = "이번 달 평균 획득량 : " + (monthlyAve != null ? monthlyAve.toFixed(1) + " " + monthlyAv : "(데이터 부족)") + " (" + monthlyDays + "일간)";
     replier.reply(__header + __daysBlock + "\n" + __aveLine + __namexpLine + __upLine + __monthlyLine);
 
 }
